@@ -12,6 +12,7 @@ A media player component for Home Assistant that controls each LG Horizon Settop
 - one media player entity for each physical device in your account.
 - one sensor entity with the used recording capacity, only if recording is enabled
 - Media browser enabled for recordings
+  - Scheduled recordings and recordings with an unknown status are not marked playable.
 - Extended logging
 
 ## Supported countries and providers

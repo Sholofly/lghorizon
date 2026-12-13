@@ -74,6 +74,16 @@ _LOGGER = logging.getLogger(__name__)
 EPG_REFRESH_INTERVAL = 7200
 
 
+def _recording_is_playable(recording: LGHorizonRecording) -> bool:
+    """Only mark recordings with a known playable state as playable."""
+    if recording.recording_state != LGHorizonRecordingState.UNKNOWN:
+        return True
+    state = recording.recording_payload.get("recordingState")
+    if not isinstance(state, str) or state.lower() != "planned":
+        _LOGGER.warning("Recording has an unknown state %r; marking unplayable", state)
+    return False
+
+
 def _find_now_next(
     events: list[LGHorizonEpgEvent], now_ts: float
 ) -> tuple[LGHorizonEpgEvent | None, LGHorizonEpgEvent | None]:
@@ -856,7 +866,7 @@ class LGHorizonMediaPlayer(MediaPlayerEntity):
                             media_class=MediaClass.EPISODE,
                             media_content_type=MediaType.EPISODE,
                             media_content_id=single_recording.id,
-                            can_play=True,
+                            can_play=_recording_is_playable(single_recording),
                             can_expand=False,
                             thumbnail=single_recording.poster_url,
                         )
@@ -881,7 +891,7 @@ class LGHorizonMediaPlayer(MediaPlayerEntity):
                     media_class=MediaClass.EPISODE,
                     media_content_type=MediaType.EPISODE,
                     media_content_id=single_show_recording.episode_id,
-                    can_play=True,
+                    can_play=_recording_is_playable(single_show_recording),
                     can_expand=False,
                     thumbnail=single_show_recording.poster_url,
                 )
