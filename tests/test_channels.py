@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.components.media_player import MediaClass, MediaType
 from homeassistant.core import HomeAssistant
-from lghorizon import LGHorizonChannel, LGHorizonSourceType
+from lghorizon import LGHorizonChannel, LGHorizonRecordingSingle, LGHorizonSourceType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lghorizon.const import (
@@ -121,6 +121,49 @@ async def test_recordings_folder_is_unchanged(player) -> None:
     assert folder.title == "Opnames"
     assert folder.media_content_type == "recordings"
     assert folder.children == []
+
+
+@pytest.mark.parametrize(
+    ("state", "playable"),
+    [
+        ("recorded", True),
+        ("ongoing", True),
+        ("planned", False),
+        ("unexpected", False),
+        (None, False),
+    ],
+)
+@pytest.mark.parametrize("show", [False, True], ids=["single", "show"])
+async def test_recording_playability_uses_recording_state(
+    player, caplog: pytest.LogCaptureFixture, state: str | None, playable: bool, show: bool
+) -> None:
+    payload = {
+        "id": "recording-1",
+        "type": "single",
+        "title": "Show",
+        "episodeId": "episode-1",
+        "episodeTitle": "Episode",
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+    }
+    if state is not None:
+        payload["recordingState"] = state
+    recording = LGHorizonRecordingSingle(payload)
+    if show:
+        player.api.get_show_recordings = AsyncMock(
+            return_value=MagicMock(
+                recordings=[recording], show_title="Show", show_image=None
+            )
+        )
+        folder = await player.async_browse_media(MediaType.TVSHOW, "show|channel")
+    else:
+        player.api.get_all_recordings = AsyncMock(
+            return_value=MagicMock(recordings=[recording])
+        )
+        folder = await player.async_browse_media("recordings", "recordings")
+
+    assert folder.children[0].can_play is playable
+    assert ("unknown state" in caplog.text) is (state in (None, "unexpected"))
 
 
 @pytest.mark.parametrize(
